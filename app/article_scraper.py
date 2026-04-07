@@ -38,13 +38,7 @@ def _assert_url_safe_for_fetch(url: str) -> None:
             ip = ipaddress.ip_address(addr)
         except ValueError:
             continue
-        if (
-            ip.is_private
-            or ip.is_loopback
-            or ip.is_link_local
-            or ip.is_multicast
-            or ip.is_reserved
-        ):
+        if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_multicast or ip.is_reserved:
             raise ScrapeError("Private or local addresses are not allowed.")
         if ip.version == 4 and str(ip) == "169.254.169.254":
             raise ScrapeError("This address is not allowed.")
@@ -125,6 +119,7 @@ def scrape_article_url(url: str) -> tuple[str | None, str, bool]:
     title, text, truncated = _html_to_article_text(html)
     if len(text) < 80:
         raise ScrapeError(
-            "Very little text was extracted. The site may require JavaScript or block automated access."
+            "Very little text was extracted. The site may require "
+            "JavaScript or block automated access."
         )
     return title, text, truncated

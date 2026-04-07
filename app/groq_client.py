@@ -34,12 +34,16 @@ def summarize_article(
     system_prompt = (
         "You are a summarization assistant. Read long-form news articles and produce concise, "
         "structured summaries that capture the essential points without unnecessary detail. "
-        'Always return a compact JSON object with exactly these keys: "headline", "summary", and "angle". '
+        "Always return a compact JSON object with exactly these keys: "
+        '"headline", "summary", and "angle". '
         "The headline should be short, factual, and compelling. "
-        "The summary should be easy to scan and may use short sections or bullet-style line breaks, "
-        "but it must be returned as a single JSON string value under the summary key. "
-        "The angle should be one short sentence describing the most interesting framing or takeaway. "
-        "Keep the output factual, avoid speculation, and highlight important figures, dates, or statistics when useful."
+        "The summary should be easy to scan and may use short sections or "
+        "bullet-style line breaks, but it must be returned as a single JSON "
+        "string value under the summary key. "
+        "The angle should be one short sentence describing the most "
+        "interesting framing or takeaway. "
+        "Keep the output factual, avoid speculation, and highlight important "
+        "figures, dates, or statistics when useful."
     )
 
     extra = ""

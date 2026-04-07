@@ -55,7 +55,12 @@ class NewsSearchResponse(BaseModel):
 
 
 class ScrapeRequest(BaseModel):
-    url: str = Field(..., min_length=12, max_length=2048, description="HTTP(S) article URL to scrape.")
+    url: str = Field(
+        ...,
+        min_length=12,
+        max_length=2048,
+        description="HTTP(S) article URL to scrape.",
+    )
 
 
 class ScrapeResponse(BaseModel):
