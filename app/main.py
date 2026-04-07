@@ -8,6 +8,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field
 
+from app.article_scraper import ScrapeError, scrape_article_url
 from app.groq_client import GroqConfigError, summarize_article
 from app.news_client import NewsApiConfigError, NewsApiRequestError, fetch_articles
 
@@ -23,6 +24,11 @@ templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
 class SummarizeRequest(BaseModel):
     article_text: str = Field(..., min_length=50, description="Raw article text to summarize.")
     tone: str = Field(default="clear and concise", min_length=3, max_length=80)
+    instructions: str = Field(
+        default="",
+        max_length=800,
+        description="Optional user instructions for how to summarize (audience, length, emphasis).",
+    )
 
 
 class SummarizeResponse(BaseModel):
@@ -46,6 +52,22 @@ class NewsSearchResponse(BaseModel):
     query: str
     total_results: int
     articles: list[NewsArticle]
+
+
+class ScrapeRequest(BaseModel):
+    url: str = Field(
+        ...,
+        min_length=12,
+        max_length=2048,
+        description="HTTP(S) article URL to scrape.",
+    )
+
+
+class ScrapeResponse(BaseModel):
+    url: str
+    title: str | None = None
+    text: str
+    truncated: bool = False
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -81,10 +103,25 @@ async def get_news(
     )
 
 
+@app.post("/api/scrape", response_model=ScrapeResponse)
+async def scrape_article(payload: ScrapeRequest) -> ScrapeResponse:
+    url = payload.url.strip()
+    try:
+        title, text, truncated = scrape_article_url(url)
+    except ScrapeError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    return ScrapeResponse(url=url, title=title, text=text, truncated=truncated)
+
+
 @app.post("/api/summarize", response_model=SummarizeResponse)
 async def summarize(payload: SummarizeRequest) -> SummarizeResponse:
     try:
-        result = summarize_article(payload.article_text, payload.tone)
+        result = summarize_article(
+            payload.article_text,
+            payload.tone,
+            payload.instructions.strip(),
+        )
     except GroqConfigError as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
     except Exception as exc:
