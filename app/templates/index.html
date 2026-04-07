@@ -12,72 +12,19 @@
         <p class="eyebrow">FastAPI + NewsAPI + Groq</p>
         <h1>Lazy Newspaper</h1>
         <p class="lede">
-          Search for recent articles, load one into the editor, and generate a concise newsroom-style summary.
+          Type what you want to read about, fetch recent articles, load one into the editor, and generate a concise newsroom-style summary.
         </p>
         <div class="model-pill">Default model: {{ default_model }}</div>
       </section>
 
       <section class="app-shell">
         <section class="left-column">
-          <form id="news-form" class="card form-card">
-            <label for="news-query">Search news</label>
-            <div class="search-row">
-              <input
-                id="news-query"
-                name="q"
-                type="text"
-                maxlength="100"
-                placeholder="Search for a topic, company, or person"
-                required
-              />
-              <button type="submit" id="news-search-button">Fetch Articles</button>
-            </div>
-            <p id="news-status" class="status" aria-live="polite"></p>
-          </form>
-
           <section class="card">
             <div class="result-row">
               <span class="result-label">Headline</span>
               <h2 id="headline">Waiting for input</h2>
             </div>
           </section>
-        </section>
-
-        <section class="card article-list-card">
-          <div class="section-heading">
-            <span id="article-list-label" class="result-label">Available articles</span>
-            <p id="article-list-copy" class="section-copy">
-              Search for a topic to load matching articles from NewsAPI.
-            </p>
-          </div>
-          <div id="article-list" class="article-list">
-            <p class="empty-state">Search to load articles related to your topic.</p>
-          </div>
-        </section>
-
-        <section class="right-column">
-          <form id="summary-form" class="card form-card">
-            <label for="tone">Tone</label>
-            <input
-              id="tone"
-              name="tone"
-              type="text"
-              value="clear and concise"
-              maxlength="80"
-            />
-
-            <label for="article_text">Article text</label>
-            <textarea
-              id="article_text"
-              name="article_text"
-              rows="16"
-              placeholder="Paste an article, or load one from the search results."
-              required
-            ></textarea>
-
-            <button type="submit" id="submit-button">Summarize Article</button>
-            <p id="form-status" class="status" aria-live="polite"></p>
-          </form>
 
           <section class="card result-card">
             <div class="result-row">
@@ -96,6 +43,110 @@
               <span class="result-label">Model</span>
               <p id="model">{{ default_model }}</p>
             </div>
+          </section>
+        </section>
+
+        <section class="card article-list-card">
+          <div class="section-heading">
+            <span id="article-list-label" class="result-label">Available articles</span>
+            <p id="article-list-copy" class="section-copy">
+              Use the search field in the editor to load matching articles from NewsAPI.
+            </p>
+          </div>
+          <div id="article-list" class="article-list">
+            <p class="empty-state">Search from the editor panel to load articles related to your topic.</p>
+          </div>
+        </section>
+
+        <section class="right-column">
+          <section class="card editor-card">
+            <div class="editor-toolbar">
+              <label for="news-query">What news do you want?</label>
+              <div class="search-row">
+                <input
+                  id="news-query"
+                  name="q"
+                  type="search"
+                  maxlength="100"
+                  placeholder="Topic, company, person, or headline keywords"
+                  autocomplete="off"
+                  enterkeyhint="search"
+                />
+                <button type="button" id="news-search-button">Fetch articles</button>
+              </div>
+              <p id="news-status" class="status" aria-live="polite"></p>
+            </div>
+
+            <form id="summary-form" class="summary-form">
+              <div class="article-field">
+                <div class="article-field-header">
+                  <label for="article_text">Article text</label>
+                  <span id="article-char-count" class="char-count" aria-live="polite">0 characters</span>
+                </div>
+
+                <div class="article-source-block">
+                  <label for="article-source-url">Source page URL</label>
+                  <input
+                    id="article-source-url"
+                    type="text"
+                    inputmode="url"
+                    autocomplete="off"
+                    spellcheck="false"
+                    maxlength="2048"
+                    placeholder="https://… (filled when you load a search result)"
+                  />
+                  <div class="source-action-row">
+                    <button type="button" id="scrape-full-button">Fetch full text</button>
+                    <button type="button" id="scrape-summarize-button" class="secondary-button">
+                      Fetch &amp; summarize
+                    </button>
+                  </div>
+                  <p class="field-hint source-scrape-hint">
+                    Opens the article URL on the server, extracts readable text, and fills the editor. Many news sites
+                    block scrapers or load content with JavaScript, so this may not always work.
+                  </p>
+                </div>
+
+                <div id="article-preview-panel" class="article-preview-panel is-hidden" aria-live="polite">
+                  <pre id="article-preview" class="article-preview" tabindex="0"></pre>
+                  <p id="article-preview-meta" class="field-hint article-preview-meta"></p>
+                </div>
+                <button type="button" id="article-toggle-expand" class="secondary-button article-toggle-expand is-hidden">
+                  Show full article
+                </button>
+
+                <textarea
+                  id="article_text"
+                  name="article_text"
+                  class="article-textarea"
+                  rows="10"
+                  placeholder="Type or paste an article here, or fetch articles and use Load into editor on a result."
+                  spellcheck="true"
+                ></textarea>
+                <p class="field-hint">
+                  Long articles show a short preview; the full text is still used for summarization.
+                  <kbd>Ctrl</kbd><span class="kbd-plus">+</span><kbd>Enter</kbd>
+                  <span class="kbd-or">or</span>
+                  <kbd>⌘</kbd><span class="kbd-plus">+</span><kbd>Enter</kbd>
+                  to summarize when ready (50+ characters in the full article).
+                </p>
+
+                <label for="summarize-instructions">Instructions for the summary (optional)</label>
+                <textarea
+                  id="summarize-instructions"
+                  name="instructions"
+                  class="instructions-textarea"
+                  rows="3"
+                  maxlength="800"
+                  placeholder="e.g. Lead with the policy change; mention the vote count; keep jargon minimal."
+                  spellcheck="true"
+                ></textarea>
+                <p class="field-hint">Guidance for tone, length, or what to emphasize. The model still must stay factual.</p>
+              </div>
+
+              <button type="submit" id="submit-button">Summarize article</button>
+              <p id="form-status" class="status" aria-live="polite"></p>
+            </form>
           </section>
         </section>
       </section>
