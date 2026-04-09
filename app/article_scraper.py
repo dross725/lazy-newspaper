@@ -2,15 +2,15 @@ import ipaddress
 import re
 import socket
 from html import unescape
-from urllib.error import HTTPError, URLError
-from urllib.parse import urlparse
-from urllib.request import Request, urlopen
+from urllib.parse import urljoin, urlparse
 
+import httpx
 from bs4 import BeautifulSoup
 
 MAX_HTML_BYTES = 2 * 1024 * 1024
 MAX_TEXT_CHARS = 50_000
 FETCH_TIMEOUT = 18
+MAX_REDIRECTS = 5
 
 
 class ScrapeError(Exception):
@@ -44,27 +44,38 @@ def _assert_url_safe_for_fetch(url: str) -> None:
             raise ScrapeError("This address is not allowed.")
 
 
-def _fetch_html(url: str) -> str:
-    request = Request(
-        url,
-        headers={
-            "User-Agent": "Mozilla/5.0 (compatible; LazyNewspaper/1.0)",
-            "Accept": "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8",
-            "Accept-Language": "en-US,en;q=0.9",
-        },
-        method="GET",
-    )
-    try:
-        with urlopen(request, timeout=FETCH_TIMEOUT) as response:
-            charset = response.headers.get_content_charset() or "utf-8"
-            raw = response.read(MAX_HTML_BYTES + 1)
-    except HTTPError as exc:
-        raise ScrapeError(f"Page returned HTTP {exc.code}.") from exc
-    except URLError as exc:
-        raise ScrapeError(f"Could not fetch page: {exc.reason}") from exc
-    if len(raw) > MAX_HTML_BYTES:
-        raise ScrapeError("Page is too large to process.")
-    return raw.decode(charset, errors="replace")
+async def _fetch_html(url: str) -> str:
+    """Fetch URL content, validating the destination after every redirect hop."""
+    headers = {
+        "User-Agent": "Mozilla/5.0 (compatible; LazyNewspaper/1.0)",
+        "Accept": "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8",
+        "Accept-Language": "en-US,en;q=0.9",
+    }
+    async with httpx.AsyncClient(follow_redirects=False, timeout=FETCH_TIMEOUT) as client:
+        for _ in range(MAX_REDIRECTS + 1):
+            _assert_url_safe_for_fetch(url)
+            try:
+                response = await client.get(url, headers=headers)
+            except httpx.RequestError as exc:
+                raise ScrapeError(f"Could not fetch page: {exc}") from exc
+
+            if response.is_redirect:
+                location = response.headers.get("location", "")
+                if not location:
+                    raise ScrapeError("Redirect with no Location header.")
+                url = urljoin(str(response.url), location)
+                continue
+
+            if response.is_error:
+                raise ScrapeError(f"Page returned HTTP {response.status_code}.")
+
+            raw = response.content
+            if len(raw) > MAX_HTML_BYTES:
+                raise ScrapeError("Page is too large to process.")
+            charset = response.encoding or "utf-8"
+            return raw.decode(charset, errors="replace")
+
+    raise ScrapeError("Too many redirects.")
 
 
 _WS_RE = re.compile(r"[ \t]+")
@@ -107,15 +118,14 @@ def _html_to_article_text(html: str) -> tuple[str | None, str, bool]:
     return title, text, truncated
 
 
-def scrape_article_url(url: str) -> tuple[str | None, str, bool]:
+async def scrape_article_url(url: str) -> tuple[str | None, str, bool]:
     """
     Fetch a public HTTP(S) URL and return (title, plain_text, truncated).
 
     Raises ScrapeError on unsafe URL, network errors, or unusable content.
     """
     normalized = url.strip()
-    _assert_url_safe_for_fetch(normalized)
-    html = _fetch_html(normalized)
+    html = await _fetch_html(normalized)
     title, text, truncated = _html_to_article_text(html)
     if len(text) < 80:
         raise ScrapeError(

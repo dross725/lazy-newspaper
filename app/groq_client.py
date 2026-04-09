@@ -1,13 +1,9 @@
 import json
 import os
 
-from dotenv import load_dotenv
 from groq import Groq
 
 DEFAULT_MODEL = "llama-3.1-8b-instant"
-
-
-load_dotenv()
 
 
 class GroqConfigError(RuntimeError):
@@ -73,7 +69,16 @@ def summarize_article(
     )
 
     payload = completion.choices[0].message.content or "{}"
-    result = json.loads(payload)
+
+    try:
+        result = json.loads(payload)
+    except json.JSONDecodeError:
+        return {
+            "headline": "Article summary",
+            "summary": payload.strip() or "No summary returned.",
+            "angle": "No angle returned.",
+            "model": model,
+        }
 
     if isinstance(result, dict):
         headline = str(result.get("headline") or "").strip()
@@ -113,10 +118,12 @@ def summarize_article(
             "headline": headline or "Article summary",
             "summary": summary or "No summary returned.",
             "angle": angle or "No angle returned.",
+            "model": model,
         }
 
     return {
         "headline": "Article summary",
         "summary": str(result).strip() or "No summary returned.",
         "angle": "No angle returned.",
+        "model": model,
     }

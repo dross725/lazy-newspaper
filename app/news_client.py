@@ -1,14 +1,9 @@
-import json
 import os
-from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
-from urllib.request import Request, urlopen
 
-from dotenv import load_dotenv
+import httpx
 
 NEWS_API_BASE_URL = "https://newsapi.org/v2/everything"
-
-load_dotenv()
 
 
 class NewsApiConfigError(RuntimeError):
@@ -37,7 +32,7 @@ def build_article_text(article: dict) -> str:
     return "\n\n".join(part for part in parts if part)
 
 
-def fetch_articles(query: str, page_size: int = 5) -> list[dict[str, str | None]]:
+async def fetch_articles(query: str, page_size: int = 5) -> list[dict[str, str | None]]:
     params = urlencode(
         {
             "q": query,
@@ -46,19 +41,21 @@ def fetch_articles(query: str, page_size: int = 5) -> list[dict[str, str | None]
             "pageSize": page_size,
         }
     )
-    request = Request(
-        f"{NEWS_API_BASE_URL}?{params}",
-        headers={"X-Api-Key": get_news_api_key()},
-    )
+    url = f"{NEWS_API_BASE_URL}?{params}"
+    headers = {"X-Api-Key": get_news_api_key()}
 
     try:
-        with urlopen(request, timeout=10) as response:
-            payload = json.load(response)
-    except HTTPError as exc:
-        detail = exc.read().decode("utf-8", errors="ignore")
-        raise NewsApiRequestError(f"News API request failed ({exc.code}): {detail}") from exc
-    except URLError as exc:
-        raise NewsApiRequestError(f"News API request failed: {exc.reason}") from exc
+        async with httpx.AsyncClient(timeout=10) as client:
+            response = await client.get(url, headers=headers)
+            response.raise_for_status()
+            payload = response.json()
+    except httpx.HTTPStatusError as exc:
+        detail = exc.response.text
+        raise NewsApiRequestError(
+            f"News API request failed ({exc.response.status_code}): {detail}"
+        ) from exc
+    except httpx.RequestError as exc:
+        raise NewsApiRequestError(f"News API request failed: {exc}") from exc
 
     if payload.get("status") != "ok":
         raise NewsApiRequestError(payload.get("message", "News API returned an error."))
